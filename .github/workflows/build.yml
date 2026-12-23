@@ -1,0 +1,322 @@
+name: Hanak Client APK Build
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu indir
+        uses: actions/checkout@v4
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Gradle 8.2 kur
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.2'
+
+      - name: Proje dosyalarını oluştur
+        run: |
+          mkdir -p app/src/main/java/com/hanak/client
+          cat << 'EOF' > settings.gradle
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "HanakClient"
+          include ':app'
+          EOF
+          cat << 'EOF' > build.gradle
+          plugins {
+              id 'com.android.application' version '8.2.2' apply false
+          }
+          EOF
+          cat << 'EOF' > app/build.gradle
+          plugins {
+              id 'com.android.application'
+          }
+          android {
+              namespace 'com.hanak.client'
+              compileSdk 34
+              defaultConfig {
+                  applicationId "com.hanak.client"
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          EOF
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+              <application
+                  android:allowBackup="true"
+                  android:label="Hanak Client"
+                  android:icon="@android:drawable/ic_menu_compass"
+                  android:theme="@android:style/Theme.Material.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+                  <service
+                      android:name=".OverlayService"
+                      android:exported="false"
+                      android:foregroundServiceType="specialUse">
+                      <property
+                          android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                          android:value="Hanak Client overlay panel"/>
+                  </service>
+              </application>
+          </manifest>
+          EOF
+          cat << 'EOF' > app/src/main/java/com/hanak/client/MainActivity.java
+          package com.hanak.client;
+          import android.Manifest;
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.graphics.Color;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.provider.Settings;
+          import android.view.Gravity;
+          import android.widget.Button;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+          public class MainActivity extends Activity {
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setGravity(Gravity.CENTER);
+                  root.setBackgroundColor(Color.parseColor("#0F0F1A"));
+                  root.setPadding(60, 60, 60, 60);
+                  TextView title = new TextView(this);
+                  title.setText("HANAK CLIENT");
+                  title.setTextSize(30f);
+                  title.setTextColor(Color.parseColor("#00F5D4"));
+                  title.setGravity(Gravity.CENTER);
+                  TextView desc = new TextView(this);
+                  desc.setText("Minecraft üstünde çalışan animasyonlu kontrol paneli");
+                  desc.setTextSize(14f);
+                  desc.setTextColor(Color.parseColor("#AAAAAA"));
+                  desc.setGravity(Gravity.CENTER);
+                  desc.setPadding(0, 20, 0, 60);
+                  Button btn = new Button(this);
+                  btn.setText("İzin Ver ve Başlat");
+                  btn.setTextSize(16f);
+                  btn.setTextColor(Color.BLACK);
+                  btn.setBackgroundColor(Color.parseColor("#00F5D4"));
+                  btn.setOnClickListener(v -> {
+                      if (Build.VERSION.SDK_INT >= 33) {
+                          requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 101);
+                      }
+                      if (!Settings.canDrawOverlays(this)) {
+                          startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+                      } else {
+                          Intent i = new Intent(this, OverlayService.class);
+                          if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+                          moveTaskToBack(true);
+                      }
+                  });
+                  root.addView(title);
+                  root.addView(desc);
+                  root.addView(btn);
+                  setContentView(root);
+              }
+          }
+          EOF
+          cat << 'EOF' > app/src/main/java/com/hanak/client/OverlayService.java
+          package com.hanak.client;
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.Service;
+          import android.content.Intent;
+          import android.content.pm.ServiceInfo;
+          import android.graphics.Canvas;
+          import android.graphics.Color;
+          import android.graphics.Paint;
+          import android.graphics.PixelFormat;
+          import android.graphics.drawable.GradientDrawable;
+          import android.os.Build;
+          import android.os.IBinder;
+          import android.view.Gravity;
+          import android.view.MotionEvent;
+          import android.view.View;
+          import android.view.ViewGroup;
+          import android.view.WindowManager;
+          import android.widget.FrameLayout;
+          import android.widget.LinearLayout;
+          import android.widget.Switch;
+          import android.widget.TextView;
+          import android.widget.Toast;
+          public class OverlayService extends Service {
+              private WindowManager wm;
+              private FrameLayout rootView;
+              private LinearLayout panel;
+              private boolean expanded = false;
+              private TextView hudView;
+              private View crosshairView;
+              @Override
+              public void onCreate() {
+                  super.onCreate();
+                  wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+                  if (Build.VERSION.SDK_INT >= 26) {
+                      NotificationChannel ch = new NotificationChannel("hanak", "Hanak Client", NotificationManager.IMPORTANCE_LOW);
+                      getSystemService(NotificationManager.class).createNotificationChannel(ch);
+                  }
+                  Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "hanak") : new Notification.Builder(this);
+                  Notification n = b.setContentTitle("Hanak Client").setContentText("Panel aktif").setSmallIcon(android.R.drawable.ic_menu_compass).build();
+                  if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+                  else startForeground(1, n);
+                  buildOverlay();
+              }
+              private void buildOverlay() {
+                  rootView = new FrameLayout(this);
+                  final WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+                          WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                          Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE,
+                          WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+                  params.gravity = Gravity.TOP | Gravity.START;
+                  params.x = 100; params.y = 200;
+                  TextView mainButton = new TextView(this);
+                  mainButton.setText("H"); mainButton.setTextSize(22f); mainButton.setTextColor(Color.WHITE); mainButton.setGravity(Gravity.CENTER);
+                  GradientDrawable circle = new GradientDrawable();
+                  circle.setShape(GradientDrawable.OVAL);
+                  circle.setColors(new int[]{Color.parseColor("#00F5D4"), Color.parseColor("#9B5DE5")});
+                  mainButton.setBackground(circle);
+                  mainButton.setLayoutParams(new FrameLayout.LayoutParams(dp(56), dp(56)));
+                  panel = new LinearLayout(this);
+                  panel.setOrientation(LinearLayout.VERTICAL); panel.setVisibility(View.GONE); panel.setAlpha(0f); panel.setScaleX(0.7f); panel.setScaleY(0.7f);
+                  GradientDrawable panelBg = new GradientDrawable();
+                  panelBg.setCornerRadius(dp(18)); panelBg.setColor(Color.parseColor("#CC12121E")); panelBg.setStroke(dp(1), Color.parseColor("#9B5DE5"));
+                  panel.setBackground(panelBg);
+                  panel.setPadding(dp(14), dp(14), dp(14), dp(14));
+                  FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(dp(250), ViewGroup.LayoutParams.WRAP_CONTENT);
+                  panelParams.topMargin = dp(64);
+                  panel.setLayoutParams(panelParams);
+                  TextView header = new TextView(this);
+                  header.setText("HANAK CLIENT"); header.setTextSize(16f); header.setTextColor(Color.parseColor("#00F5D4")); header.setPadding(0, 0, 0, dp(10));
+                  panel.addView(header);
+                  panel.addView(makeToggle("HUD / FPS", c -> { if (c) showHud(); else hideHud(); }));
+                  panel.addView(makeToggle("Nişangah", c -> { if (c) showCrosshair(); else hideCrosshair(); }));
+                  panel.addView(makeToggle("Performans Modu", c -> Toast.makeText(this, c ? "Açık" : "Kapalı", Toast.LENGTH_SHORT).show()));
+                  rootView.addView(mainButton);
+                  rootView.addView(panel);
+                  mainButton.setOnTouchListener(new View.OnTouchListener() {
+                      int ix, iy; float tx, ty; boolean moved;
+                      @Override public boolean onTouch(View v, MotionEvent e) {
+                          if (e.getAction() == MotionEvent.ACTION_DOWN) { ix = params.x; iy = params.y; tx = e.getRawX(); ty = e.getRawY(); moved = false; return true; }
+                          if (e.getAction() == MotionEvent.ACTION_MOVE) {
+                              int dx = (int)(e.getRawX() - tx), dy = (int)(e.getRawY() - ty);
+                              if (Math.abs(dx) > 10 || Math.abs(dy) > 10) moved = true;
+                              params.x = ix + dx; params.y = iy + dy; wm.updateViewLayout(rootView, params); return true;
+                          }
+                          if (e.getAction() == MotionEvent.ACTION_UP && !moved) togglePanel();
+                          return true;
+                      }
+                  });
+                  wm.addView(rootView, params);
+              }
+              private interface L { void on(boolean b); }
+              private LinearLayout makeToggle(String label, L l) {
+                  LinearLayout row = new LinearLayout(this);
+                  row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(0, dp(8), 0, dp(8));
+                  TextView txt = new TextView(this);
+                  txt.setText(label); txt.setTextSize(13f); txt.setTextColor(Color.WHITE);
+                  txt.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                  Switch sw = new Switch(this);
+                  sw.setOnCheckedChangeListener((v, c) -> l.on(c));
+                  row.addView(txt); row.addView(sw);
+                  return row;
+              }
+              private void togglePanel() {
+                  expanded = !expanded;
+                  if (expanded) {
+                      panel.setVisibility(View.VISIBLE);
+                      panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220).start();
+                  } else {
+                      panel.animate().alpha(0f).scaleX(0.7f).scaleY(0.7f).setDuration(180).withEndAction(() -> panel.setVisibility(View.GONE)).start();
+                  }
+              }
+              private void showHud() {
+                  if (hudView != null) return;
+                  hudView = new TextView(this);
+                  hudView.setText("HANAK • 60 FPS"); hudView.setTextSize(12f); hudView.setTextColor(Color.parseColor("#00F5D4"));
+                  hudView.setPadding(dp(8), dp(4), dp(8), dp(4));
+                  GradientDrawable bg = new GradientDrawable(); bg.setCornerRadius(dp(8)); bg.setColor(Color.parseColor("#99000000"));
+                  hudView.setBackground(bg);
+                  WindowManager.LayoutParams p = new WindowManager.LayoutParams(
+                          WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                          Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE,
+                          WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT);
+                  p.gravity = Gravity.TOP | Gravity.START; p.x = 40; p.y = 40;
+                  wm.addView(hudView, p);
+              }
+              private void hideHud() { if (hudView != null) { wm.removeView(hudView); hudView = null; } }
+              private void showCrosshair() {
+                  if (crosshairView != null) return;
+                  crosshairView = new View(this) {
+                      { setWillNotDraw(false); }
+                      @Override protected void onDraw(Canvas c) {
+                          super.onDraw(c);
+                          Paint p = new Paint(); p.setColor(Color.parseColor("#00F5D4")); p.setStrokeWidth(6f); p.setStyle(Paint.Style.STROKE);
+                          float cx = getWidth() / 2f, cy = getHeight() / 2f;
+                          c.drawLine(cx, 0, cx, cy - 10, p); c.drawLine(cx, cy + 10, cx, getHeight(), p);
+                          c.drawLine(0, cy, cx - 10, cy, p); c.drawLine(cx + 10, cy, getWidth(), cy, p);
+                      }
+                  };
+                  WindowManager.LayoutParams p = new WindowManager.LayoutParams(
+                          dp(48), dp(48),
+                          Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE,
+                          WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                          PixelFormat.TRANSLUCENT);
+                  p.gravity = Gravity.CENTER;
+                  wm.addView(crosshairView, p);
+              }
+              private void hideCrosshair() { if (crosshairView != null) { wm.removeView(crosshairView); crosshairView = null; } }
+              private int dp(int v) { return (int)(v * getResources().getDisplayMetrics().density); }
+              @Override public void onDestroy() { super.onDestroy(); hideHud(); hideCrosshair(); if (rootView != null) wm.removeView(rootView); }
+              @Override public IBinder onBind(Intent i) { return null; }
+          }
+          EOF
+
+      - name: APK derle
+        run: gradle assembleDebug --no-daemon
+
+      - name: APK dosyasını yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: HanakClient-APK
+          path: app/build/outputs/apk/debug/app-debug.apk

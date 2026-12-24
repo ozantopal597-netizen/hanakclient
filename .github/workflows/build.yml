@@ -20,9 +20,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.2'
-      - name: Proje dosyalarını oluştur
+      - name: Gradle ve Manifest oluştur
         run: |
-          mkdir -p app/src/main/java/com/hanak/client
           cat << 'EOF' > settings.gradle
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement {
@@ -35,6 +34,7 @@ jobs:
           cat << 'EOF' > build.gradle
           plugins { id 'com.android.application' version '8.2.2' apply false }
           EOF
+          mkdir -p app/src/main
           cat << 'EOF' > app/build.gradle
           plugins { id 'com.android.application' }
           android {
@@ -83,246 +83,14 @@ jobs:
               </application>
           </manifest>
           EOF
-          cat << 'EOF' > app/src/main/java/com/hanak/client/MainActivity.java
-          package com.hanak.client;
-          import android.Manifest;
-          import android.app.Activity;
-          import android.content.Intent;
-          import android.graphics.Color;
-          import android.graphics.Typeface;
-          import android.graphics.drawable.GradientDrawable;
-          import android.net.Uri;
-          import android.os.Build;
-          import android.os.Bundle;
-          import android.provider.Settings;
-          import android.view.Gravity;
-          import android.widget.Button;
-          import android.widget.FrameLayout;
-          import android.widget.LinearLayout;
-          import android.widget.TextView;
-          public class MainActivity extends Activity {
-              private TextView statusTxt;
-              @Override protected void onCreate(Bundle b) {
-                  super.onCreate(b);
-                  FrameLayout root = new FrameLayout(this);
-                  root.setBackgroundColor(Color.parseColor("#040804"));
-                  LinearLayout box = new LinearLayout(this);
-                  box.setOrientation(LinearLayout.VERTICAL);
-                  box.setGravity(Gravity.CENTER);
-                  box.setPadding(60, 60, 60, 60);
-                  TextView badge = new TextView(this);
-                  badge.setText("★ EMERALD PRO ★");
-                  badge.setTextSize(11f);
-                  badge.setTextColor(Color.parseColor("#00FF9D"));
-                  badge.setGravity(Gravity.CENTER);
-                  badge.setLetterSpacing(0.25f);
-                  TextView title = new TextView(this);
-                  title.setText("HANAK CLIENT");
-                  title.setTextSize(38f);
-                  title.setTypeface(Typeface.DEFAULT_BOLD);
-                  title.setTextColor(Color.WHITE);
-                  title.setGravity(Gravity.CENTER);
-                  title.setShadowLayer(20f, 0f, 0f, Color.parseColor("#00FF9D"));
-                  TextView ver = new TextView(this);
-                  ver.setText("v5.0 • Modern ClickGUI Engine");
-                  ver.setTextSize(13f);
-                  ver.setTextColor(Color.parseColor("#00CC7A"));
-                  ver.setGravity(Gravity.CENTER);
-                  ver.setPadding(0, 8, 0, 30);
-                  statusTxt = new TextView(this);
-                  statusTxt.setTextSize(12f);
-                  statusTxt.setGravity(Gravity.CENTER);
-                  statusTxt.setPadding(24, 16, 24, 16);
-                  GradientDrawable stBg = new GradientDrawable();
-                  stBg.setCornerRadius(20);
-                  stBg.setColor(Color.parseColor("#22000000"));
-                  stBg.setStroke(2, Color.parseColor("#4400FF9D"));
-                  statusTxt.setBackground(stBg);
-                  Button btn = new Button(this);
-                  btn.setText("EMERALD PRO'YU BAŞLAT");
-                  btn.setTextSize(14f);
-                  btn.setTypeface(Typeface.DEFAULT_BOLD);
-                  btn.setTextColor(Color.BLACK);
-                  GradientDrawable bg = new GradientDrawable();
-                  bg.setCornerRadius(32);
-                  bg.setColors(new int[]{Color.parseColor("#00FF9D"), Color.parseColor("#00CC7A")});
-                  btn.setBackground(bg);
-                  btn.setPadding(40, 28, 40, 28);
-                  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-                  lp.topMargin = 32;
-                  btn.setLayoutParams(lp);
-                  btn.setOnClickListener(v -> {
-                      if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 101);
-                      if (!Settings.canDrawOverlays(this)) startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
-                      else {
-                          Intent i = new Intent(this, OverlayService.class);
-                          if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
-                          moveTaskToBack(true);
-                      }
-                  });
-                  box.addView(badge); box.addView(title); box.addView(ver); box.addView(statusTxt); box.addView(btn);
-                  root.addView(box);
-                  setContentView(root);
-              }
-              @Override protected void onResume() {
-                  super.onResume();
-                  if (Settings.canDrawOverlays(this)) {
-                      statusTxt.setText("✔ İzin hazır — Başlat'a bas");
-                      statusTxt.setTextColor(Color.parseColor("#00FF9D"));
-                  } else {
-                      statusTxt.setText("⚠ Overlay izni gerekiyor");
-                      statusTxt.setTextColor(Color.parseColor("#FF6B6B"));
-                  }
-              }
-          }
-          EOF
-          cat << 'EOF' > app/src/main/java/com/hanak/client/OverlayService.java
-          package com.hanak.client;
-          import android.app.*;
-          import android.content.*;
-          import android.content.pm.ServiceInfo;
-          import android.content.res.ColorStateList;
-          import android.graphics.*;
-          import android.graphics.drawable.GradientDrawable;
-          import android.os.*;
-          import android.text.*;
-          import android.view.*;
-          import android.widget.*;
-          import java.text.SimpleDateFormat;
-          import java.util.*;
-          public class OverlayService extends Service {
-              final int ACCENT = Color.parseColor("#00FF9D"), ACCENT_DIM = Color.parseColor("#00CC7A");
-              final int BG_PANEL = Color.parseColor("#EE061008"), BG_CARD = Color.parseColor("#1A00FF9D");
-              final int BG_DARK = Color.parseColor("#CC000000"), WHITE = 0xFFFFFFFF, RED = Color.parseColor("#FF6B6B"), GRAY = Color.parseColor("#889999");
-              final String[] CROSS_NAMES = {"Artı","Nokta","Çember","X","Elmas","Çift Halka"};
-              final String[] FILTER_NAMES = {"Sıcak","Soğuk","Gece","Kırmızı","Mor","Koyu"};
-              final int[] FILTER_COLORS = {0x33FF9800,0x3300B0FF,0x3300FF9D,0x33FF3333,0x339B5DE5,0x66000000};
-              WindowManager wm;
-              int crossStyle = 0, crossSize = 64, filterType = 0, filterOpacity = 40, gridOpacity = 90;
-              boolean crossOn = false, filterOn = false, gridOn = false, fpsOn = false, clockOn = false, batteryOn = false, sessionOn = false, stopwatchOn = false;
-              long sessionStart = 0, stopwatchMs = 0, lastTick = 0, lastFpsTime = 0;
-              boolean stopwatchRunning = false;
-              int measuredFps = 60, frameCount = 0;
-              float pulse = 0f;
-              View orbView, crossView, gridView, filterView;
-              WindowManager.LayoutParams orbParams;
-              LinearLayout panelView, arrayListView, stopwatchView, moduleContainer;
-              boolean panelOpen = false;
-              TextView watermarkView, hudFps, hudClock, hudBattery, hudSession, swTxt;
-              String currentTab = "Render", currentSearch = "";
-              @Override public void onCreate() {
-                  super.onCreate();
-                  wm = (WindowManager) getSystemService(WINDOW_SERVICE);
-                  sessionStart = SystemClock.elapsedRealtime();
-                  lastTick = sessionStart;
-                  startFG(); createOrb(); createWatermark(); createArrayList(); startLoop();
-              }
-              void startFG() {
-                  if (Build.VERSION.SDK_INT >= 26) {
-                      NotificationChannel ch = new NotificationChannel("hanak_v5", "Hanak Client v5", NotificationManager.IMPORTANCE_LOW);
-                      getSystemService(NotificationManager.class).createNotificationChannel(ch);
-                  }
-                  Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "hanak_v5") : new Notification.Builder(this);
-                  Notification n = b.setContentTitle("Hanak v5.0 EMERALD PRO").setContentText("Overlay aktif").setSmallIcon(android.R.drawable.ic_menu_compass).build();
-                  if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-                  else startForeground(1, n);
-              }
-              void startLoop() {
-                  Choreographer.getInstance().postFrameCallback(new Choreographer.FrameCallback() {
-                      @Override public void doFrame(long ns) {
-                          long now = SystemClock.uptimeMillis();
-                          frameCount++;
-                          if (lastFpsTime == 0) lastFpsTime = now;
-                          if (now - lastFpsTime >= 1000) { measuredFps = frameCount; frameCount = 0; lastFpsTime = now; updateHuds(); }
-                          if (stopwatchRunning) { stopwatchMs += now - lastTick; updateSwDisplay(); }
-                          lastTick = now; pulse += 0.08f;
-                          if (orbView != null) orbView.invalidate();
-                          Choreographer.getInstance().postFrameCallback(this);
-                      }
-                  });
-              }
-              void createOrb() {
-                  orbParams = new WindowManager.LayoutParams(dp(62), dp(62), overlayType(), WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
-                  orbParams.gravity = Gravity.TOP | Gravity.START; orbParams.x = dp(20); orbParams.y = dp(200);
-                  orbView = new View(this) {
-                      @Override protected void onDraw(Canvas c) {
-                          super.onDraw(c);
-                          float cx = getWidth()/2f, cy = getHeight()/2f, baseR = Math.min(cx,cy)*0.82f;
-                          Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
-                          glow.setColor(Color.argb(70,0,255,157));
-                          c.drawCircle(cx, cy, baseR + (float)(Math.sin(pulse)*3+7), glow);
-                          Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-                          p.setShader(new RadialGradient(cx-baseR*0.3f, cy-baseR*0.3f, baseR*1.6f, new int[]{Color.WHITE, ACCENT, ACCENT_DIM, 0xFF00804D}, new float[]{0f,0.35f,0.7f,1f}, Shader.TileMode.CLAMP));
-                          c.drawCircle(cx, cy, baseR, p);
-                          Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
-                          border.setStyle(Paint.Style.STROKE); border.setColor(Color.WHITE); border.setStrokeWidth(2.5f);
-                          c.drawCircle(cx, cy, baseR, border);
-                          Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
-                          tp.setColor(Color.parseColor("#021008")); tp.setTextSize(baseR*1.15f); tp.setTextAlign(Paint.Align.CENTER); tp.setTypeface(Typeface.DEFAULT_BOLD);
-                          Paint.FontMetrics fm = tp.getFontMetrics();
-                          c.drawText("H", cx, cy-(fm.ascent+fm.descent)/2f, tp);
-                      }
-                  };
-                  orbView.setOnTouchListener(new View.OnTouchListener() {
-                      int ix, iy; float tx, ty; boolean moved;
-                      @Override public boolean onTouch(View v, MotionEvent e) {
-                          if (e.getAction() == MotionEvent.ACTION_DOWN) { ix = orbParams.x; iy = orbParams.y; tx = e.getRawX(); ty = e.getRawY(); moved = false; orbView.setScaleX(0.92f); orbView.setScaleY(0.92f); return true; }
-                          if (e.getAction() == MotionEvent.ACTION_MOVE) { int dx = (int)(e.getRawX()-tx), dy = (int)(e.getRawY()-ty); if (Math.abs(dx)>8||Math.abs(dy)>8) moved=true; orbParams.x=ix+dx; orbParams.y=iy+dy; wm.updateViewLayout(orbView, orbParams); return true; }
-                          if (e.getAction() == MotionEvent.ACTION_UP) { orbView.setScaleX(1f); orbView.setScaleY(1f); if (!moved) togglePanel(); return true; }
-                          return false;
-                      }
-                  });
-                  wm.addView(orbView, orbParams);
-              }
-              void createWatermark() {
-                  watermarkView = new TextView(this);
-                  watermarkView.setText("HANAK v5.0"); watermarkView.setTextSize(11f); watermarkView.setTextColor(ACCENT);
-                  watermarkView.setTypeface(Typeface.DEFAULT_BOLD); watermarkView.setPadding(dp(10),dp(5),dp(10),dp(5));
-                  GradientDrawable bg = new GradientDrawable(); bg.setCornerRadius(dp(8)); bg.setColor(BG_DARK); bg.setStroke(dp(1),ACCENT);
-                  watermarkView.setBackground(bg); watermarkView.setAlpha(0.85f);
-                  WindowManager.LayoutParams p = new WindowManager.LayoutParams(-2,-2, overlayType(), WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT);
-                  p.gravity = Gravity.TOP|Gravity.END; p.x = dp(10); p.y = dp(10);
-                  wm.addView(watermarkView, p);
-              }
-              void createArrayList() {
-                  arrayListView = new LinearLayout(this);
-                  arrayListView.setOrientation(LinearLayout.VERTICAL); arrayListView.setGravity(Gravity.END);
-                  WindowManager.LayoutParams p = new WindowManager.LayoutParams(-2,-2, overlayType(), WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT);
-                  p.gravity = Gravity.TOP|Gravity.END; p.x = dp(10); p.y = dp(50);
-                  wm.addView(arrayListView, p); updateArrayList();
-              }
-              void updateArrayList() {
-                  if (arrayListView == null) return;
-                  arrayListView.removeAllViews();
-                  List<String> active = new ArrayList<>();
-                  if (crossOn) active.add("Crosshair"); if (filterOn) active.add("Filter"); if (gridOn) active.add("Grid");
-                  if (fpsOn) active.add("FPS"); if (clockOn) active.add("Clock"); if (batteryOn) active.add("Battery");
-                  if (sessionOn) active.add("Session"); if (stopwatchOn) active.add("Stopwatch");
-                  for (String name : active) {
-                      TextView tv = new TextView(this);
-                      tv.setText("◆ " + name); tv.setTextSize(10f); tv.setTextColor(ACCENT); tv.setTypeface(Typeface.DEFAULT_BOLD);
-                      tv.setPadding(dp(8),dp(3),dp(8),dp(3));
-                      GradientDrawable g = new GradientDrawable(); g.setCornerRadius(dp(6)); g.setColor(BG_DARK);
-                      tv.setBackground(g);
-                      LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2,-2); lp.setMargins(0,dp(2),0,0);
-                      tv.setLayoutParams(lp); arrayListView.addView(tv);
-                  }
-              }
-              void updateHuds() {
-                  if (hudFps != null) hudFps.setText("FPS: " + measuredFps);
-                  if (hudClock != null) hudClock.setText("SAAT: " + new SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(new Date()));
-                  if (hudBattery != null) { BatteryManager bm = (BatteryManager) getSystemService(Context.BATTERY_SERVICE); int bat = bm != null ? bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) : 0; hudBattery.setText("PIL: " + bat + "%"); }
-                  if (hudSession != null) { long e = (SystemClock.elapsedRealtime()-sessionStart)/1000; hudSession.setText("SURE: " + String.format(Locale.US,"%02d:%02d",e/60,e%60)); }
-              }
-              void togglePanel() {
-                  if (panelOpen) {
-                      if (panelView != null) panelView.animate().alpha(0f).scaleX(0.8f).scaleY(0.8f).setDuration(140).withEndAction(() -> { if (panelView != null) { wm.removeView(panelView); panelView = null; } }).start();
-                      panelOpen = false;
-                  } else { buildPanel(); panelOpen = true; }
-              }
-              void buildPanel() {
-                  panelView = new LinearLayout(this);
-                  panelView.setOrientation(LinearLayout.VERTICAL); panelView.setPadding(dp(14),dp(12),dp(14),dp(14));
-                  GradientDrawable bg = new GradientDrawable(); bg.setCornerRadius(dp(22)); bg.setColor(BG_PANEL); bg.setStroke(dp(2),ACCENT);
-                  panelView.setBackground(bg); panelView.setAlpha(0f); panelView.setScaleX(0.8f); panelView.setScaleY(0.8f);
-                  WindowManager.LayoutParams pp = new WindowManager.LayoutParams(dp(310),dp(500), overlayType(), WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRA
+      - run: gradle assembleDebug --no-daemon
+      - run: cp app/build/outputs/apk/debug/app-debug.apk HanakClient.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HanakClient-v5-APK
+          path: HanakClient.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v5.0
+          name: Hanak Client v5.0 EMERALD PRO
+          files: HanakClient.apk
